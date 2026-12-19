@@ -1798,9 +1798,15 @@ function splitScreen(){
     const sw = land ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
     return !!sw && window.innerWidth < sw * 0.8;
   }
-  const aw = screen.availWidth, ah = screen.availHeight;
-  return !!aw && (window.outerWidth < aw * 0.8 || window.outerHeight < ah * 0.75);
+  // Computadora: algunos navegadores (p. ej. Brave) y la grabación de pantalla o el zoom informan
+  // tamaños poco fiables, así que solo se considera dividida una ventana de media pantalla o menos,
+  // o una que se achicó claramente respecto de cómo estaba al empezar.
+  const w = winWidth(), aw = screen.availWidth;
+  if (aw && w < aw * 0.6) return true;
+  return !!baseWidth && w < baseWidth * 0.8;
 }
+const winWidth = () => Math.max(window.outerWidth || 0, window.innerWidth || 0);
+let baseWidth = 0;
 let splitT = null, splitHits = 0;
 function checkSplit(){
   if (!guardOn || grace) { splitHits = 0; return; }
@@ -1864,7 +1870,7 @@ $("btnStart").onclick = async () => {
   if (statusOf(t) !== "abierta") return err("Esta evaluación ya no está abierta.");
   if (splitScreen()) return err(matchMedia("(pointer: coarse)").matches
     ? "Sal de la pantalla dividida o de la ventana flotante y usa el navegador a pantalla completa para poder empezar."
-    : "Maximiza la ventana del navegador (que ocupe toda la pantalla) para poder empezar. No la acomodes al lado de otra ventana.");
+    : `Maximiza la ventana del navegador (que ocupe toda la pantalla) para poder empezar. No la acomodes al lado de otra ventana. (Ventana: ${winWidth()} de ${screen.availWidth} píxeles de ancho.)`);
   $("btnStart").disabled = true;
   current = t; takeFotos = t.preguntas.map(() => []);
   try {
@@ -1893,8 +1899,8 @@ $("btnStart").onclick = async () => {
 };
 
 /* Vigilancia durante la evaluación */
-function arm(){ guardOn = true; $("logout").hidden = true; requestWake(); splitHits = 0; clearInterval(splitT); splitT = setInterval(checkSplit, 1500); }
-function disarm(){ guardOn = false; clearInterval(splitT); splitT = null; cancelBlur(); if (grace) { clearTimeout(grace.t); grace = null; } releaseWake(); $("logout").hidden = false; }
+function arm(){ guardOn = true; $("logout").hidden = true; requestWake(); splitHits = 0; baseWidth = matchMedia("(pointer: coarse)").matches ? 0 : winWidth(); clearInterval(splitT); splitT = setInterval(checkSplit, 1500); }
+function disarm(){ guardOn = false; baseWidth = 0; clearInterval(splitT); splitT = null; cancelBlur(); if (grace) { clearTimeout(grace.t); grace = null; } releaseWake(); $("logout").hidden = false; }
 async function requestWake(){ try { wakeLock = (await navigator.wakeLock?.request("screen")) || null; } catch { wakeLock = null; } }
 function releaseWake(){ try { wakeLock?.release(); } catch {} wakeLock = null; }
 function startGrace(){ if (grace) clearTimeout(grace.t); grace = {t: setTimeout(graceExpired, GRACE_MS)}; hiddenAt = 0; cancelBlur(); }
