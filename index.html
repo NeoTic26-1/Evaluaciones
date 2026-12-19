@@ -1552,8 +1552,8 @@ async function sectionPdf(sec){
   if (y + 14 > H - 14) { doc.addPage(); y = 18; }
   doc.setFontSize(8.5); doc.setTextColor(95, 88, 86);
   doc.text("IA: anulada por sospecha de uso de IA   ·   Inas.: anulada por inasistencia   ·   NE: no entregó   ·   —: no rindió ese test", M, y + 7);
-  const n = doc.getNumberOfPages(), stamp = "Generado el " + fmtDate(Date.now());
-  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130, 122, 120); doc.text(stamp, M, H - 8); doc.text(`Página ${i} de ${n}`, W - M, H - 8, {align: "right"}); }
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130, 122, 120); doc.text(`Página ${i} de ${n}`, W - M, H - 8, {align: "right"}); }
   doc.save(asciiName(`Resultados - Seccion ${sec}.pdf`));
 }
 document.addEventListener("click", async e => {
