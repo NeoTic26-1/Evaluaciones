@@ -749,7 +749,7 @@ const ptsOf = q => (typeof q.puntos === "number" ? q.puntos : 1);
 const totalOf = t => r2((t.preguntas||[]).reduce((s,q) => s + ptsOf(q), 0));
 const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
 const statusOf = t => { const now = Date.now(); return now < t.inicio ? "proxima" : now >= t.cierre ? "cerrada" : "abierta"; };
-const windowText = t => fmtDay(t.inicio) === fmtDay(t.cierre) ? `${fmtDay(t.inicio)}, de ${fmtHour(t.inicio)} a ${fmtHour(t.cierre)}` : `del ${fmtDate(t.inicio)} al ${fmtDate(t.cierre)}`;
+const windowText = t => `de ${fmtHour(t.inicio)} a ${fmtHour(t.cierre)}`;
 const STATUS_CHIP = {proxima:'<span class="chip brass">PRÓXIMA</span>', abierta:'<span class="chip ok">ABIERTA</span>', cerrada:'<span class="chip off">CERRADA</span>'};
 
 /* ---------- Conexión (Firebase) ---------- */
@@ -881,7 +881,7 @@ function applyLink(){
   const st = statusOf(t);
   $("linkInfo").innerHTML = `<b>${esc(t.titulo)}</b> · ${esc(salonName(salonOf(t)))}<br>` + (st === "abierta"
     ? `Escribe tu número de lista y tu apellido para empezar. Disponible hasta las ${fmtHour(t.cierre)}`
-    : st === "proxima" ? `Podrás empezar recién desde el ${fmtDate(t.inicio)}` : "Esta evaluación ya cerró.");
+    : st === "proxima" ? `Podrás empezar recién a las ${fmtHour(t.inicio)}` : "Esta evaluación ya cerró.");
   $("linkInfo").hidden = false;
   if (!$("vLogin").hidden && $("rProfe").getAttribute("aria-pressed") !== "true") pickRole("alumno");
   $("inSalonA").value = salonOf(t); $("inSalonA").readOnly = true;
@@ -893,7 +893,7 @@ function followLink(){
   linkUsed = true;
   const st = statusOf(t);
   if (st === "abierta") openTake(t);
-  else showNote(st === "proxima" ? `"${t.titulo}" todavía no abre. Vuelve a la hora indicada y tócala en "Por rendir": abre el ${fmtDate(t.inicio)}` : `"${t.titulo}" ya cerró.`);
+  else showNote(st === "proxima" ? `"${t.titulo}" todavía no abre. Vuelve a la hora indicada y tócala en "Por rendir": abre a las ${fmtHour(t.inicio)}` : `"${t.titulo}" ya cerró.`);
 }
 
 function pickRole(r){
@@ -1344,7 +1344,7 @@ $("btnPub").onclick = async () => {
 function testCard(t){ const st = statusOf(t), k = stats(new Set([t.id])); return `
       <div class="test${k.sus ? " sus" : ""}" data-id="${t.id}">
         <div class="meta"><h3>${esc(t.titulo)}</h3>
-          <div class="who">${STATUS_CHIP[st]}<span>${windowText(t)} · ${nPreg(t)} · ${plural(totalOf(t),"punto")}${st === "cerrada" ? ` · se borra el ${fmtDay(purgeAt(t))}` : ""}</span></div>
+          <div class="who">${STATUS_CHIP[st]}<span>${windowText(t)} · ${nPreg(t)} · ${plural(totalOf(t),"punto")}</span></div>
           <div class="who"><span>${k.entregas ? cnt(k.entregas, "entrega", "entregas") : "Sin entregas aún"}${k.pend ? ` · <b>${k.pend} por calificar</b>` : ""}${k.ina ? ` · ${cnt(k.ina, "inasistencia", "inasistencias")}` : ""}</span>${k.sus ? `<span class="chip red">${cnt(k.sus, "sospecha de IA", "sospechas de IA")}</span>` : ""}</div></div>
         <div class="actions">
           <button class="small" data-act="res" type="button">Ver entregas</button>
@@ -1403,12 +1403,12 @@ function renderTests(){
     const list = tests.filter(t => sameSec(salonOf(t), session.salon) && statusOf(t) !== "cerrada" && !done.has(t.id)).sort((a,b) => a.inicio - b.inicio);
     $("aTests").innerHTML = list.length ? list.map(t => { const st = statusOf(t); return `
       <div class="test" data-id="${t.id}">
-        <div class="meta"><h3>${esc(t.titulo)}</h3><div class="who">${STATUS_CHIP[st]}<span>${st === "abierta" ? "Cierra a las " + fmtHour(t.cierre) : "Abre el " + fmtDate(t.inicio)} · ${nPreg(t)} · ${plural(totalOf(t),"punto")}</span></div></div>
+        <div class="meta"><h3>${esc(t.titulo)}</h3><div class="who">${STATUS_CHIP[st]}<span>${st === "abierta" ? "Cierra a las " + fmtHour(t.cierre) : "Abre a las " + fmtHour(t.inicio)} · ${nPreg(t)} · ${plural(totalOf(t),"punto")}</span></div></div>
         <div class="actions">${st === "abierta" ? '<button class="small" data-act="take" type="button">Comenzar</button>' : '<button class="small" type="button" disabled>Aún no abre</button>'}</div>
       </div>`; }).join("") : '<div class="empty">No tienes evaluaciones pendientes. Cuando tu profesor publique una, aparecerá aquí.</div>';
     $("aPast").innerHTML = myResults.length ? myResults.map(r => `
       <div class="test${r.estado === "anulada" ? " sus" : r.estado === "inasistencia" ? " ina" : ""}" data-rid="${esc(r.id)}">
-        <div class="meta"><h3>${esc(r.titulo)}</h3><div class="who">${r.estado === "corregida" ? `<span class="chip ok">${fmt(r.puntaje)} / ${fmt(r.total)}</span>` : r.estado === "anulada" ? `<span class="chip red">ANULADA · SOSPECHA DE IA</span><span class="cause">Motivo: ${esc(causaCorta(r.motivo))}</span>` : r.estado === "inasistencia" ? '<span class="chip ina">ANULADA · INASISTENCIA</span>' : r.estado === "en_curso" ? '<span class="chip">EN CURSO</span>' : '<span class="chip brass">EN CORRECCIÓN</span>'}<span>${r.estado === "inasistencia" ? "Nota: 0" : (r.estado === "anulada" ? "Anulada " : "Entregada ") + fmtDate(r.fecha)}${r.estado !== "anulada" && r.estado !== "inasistencia" && keepUntil(r) ? ` · disponible hasta el ${keepUntil(r)}` : ""}</span></div></div>
+        <div class="meta"><h3>${esc(r.titulo)}</h3><div class="who">${r.estado === "corregida" ? `<span class="chip ok">${fmt(r.puntaje)} / ${fmt(r.total)}</span>` : r.estado === "anulada" ? `<span class="chip red">ANULADA · SOSPECHA DE IA</span><span class="cause">Motivo: ${esc(causaCorta(r.motivo))}</span>` : r.estado === "inasistencia" ? '<span class="chip ina">ANULADA · INASISTENCIA</span>' : r.estado === "en_curso" ? '<span class="chip">EN CURSO</span>' : '<span class="chip brass">EN CORRECCIÓN</span>'}<span>${r.estado === "inasistencia" ? "Nota: 0" : (r.estado === "anulada" ? "Anulada" : "Entregada") + " a las " + fmtHour(r.fecha)}</span></div></div>
         <div class="actions"><button class="small" data-act="view" type="button">Ver</button>${r.estado === "anulada" || r.estado === "en_curso" || r.estado === "inasistencia" ? "" : '<button class="ghost small" data-act="docx" type="button">Descargar Word</button>'}</div>
       </div>`).join("") : '<div class="empty">Todavía no has entregado evaluaciones.</div>';
   }
@@ -1587,7 +1587,7 @@ function showResults(t){
     $("resBody").innerHTML = resRows.length ? resRows.map(r => `<tr data-id="${esc(r.id)}" tabindex="0" class="${revDoc?.r.id===r.id?"sel":""}${r.estado==="anulada"?" sus":""}${r.estado==="inasistencia"?" ina":""}">
         <td class="num">${r.lista}</td><td>${esc(r.apellido)}</td>
         <td>${estadoChip(r)}</td>
-        <td class="num">${r.estado === "corregida" ? fmt(r.puntaje) : r.estado === "anulada" || r.estado === "inasistencia" ? "0" : "–"} / ${fmt(r.total)}</td><td>${r.estado === "inasistencia" && r.creadoPorDocente ? "—" : fmtDate(r.fecha)}</td></tr>`).join("")
+        <td class="num">${r.estado === "corregida" ? fmt(r.puntaje) : r.estado === "anulada" || r.estado === "inasistencia" ? "0" : "–"} / ${fmt(r.total)}</td><td>${r.estado === "inasistencia" && r.creadoPorDocente ? "—" : fmtHour(r.fecha)}</td></tr>`).join("")
       : '<tr><td colspan="5" class="muted" style="cursor:default">Nadie ha entregado esta evaluación todavía.</td></tr>';
     renderResProgress();
   }, e => { $("resBody").innerHTML = `<tr><td colspan="5" class="err">No se pudieron cargar: ${esc(e.message)}</td></tr>`; });
@@ -1616,7 +1616,7 @@ async function openRow(id){
   const noteText = r.estado === "anulada"
     ? `Sospecha de uso de IA: la evaluación se anuló automáticamente. Motivo: ${r.motivo || "no registrado"} Abajo ves lo que el alumno había escrito. Si fue un fallo del sistema, quita la sospecha para calificarla o permite que la rinda de nuevo.`
     : r.estado === "en_curso" ? (resTest && Date.now() > resTest.cierre ? "El alumno empezó la evaluación pero no la entregó." : "El alumno está rindiendo la evaluación en este momento.")
-    : r.estado === "inasistencia" ? `Examen anulado por inasistencia${r.anuladoInasistencia ? " el " + fmtDate(r.anuladoInasistencia) : ""}. Nota: 0. Si fue un error, quita la inasistencia.`
+    : r.estado === "inasistencia" ? `Examen anulado por inasistencia. Nota: 0. Si fue un error, quita la inasistencia.`
     : [r.sospechaRetirada ? `Quitaste la sospecha de IA de esta entrega (motivo original: ${r.sospechaRetirada.motivo || "no registrado"})` : "",
        r.entregaAuto ? `Entrega automática por desconexión: el alumno no volvió a la evaluación. Se guardó lo último que alcanzó a escribir${r.ultimoGuardado ? " (a las " + fmtHour(r.ultimoGuardado) + ")" : ""}.` : "",
        r.salidas ? `Salió brevemente de la pantalla ${r.salidas === 1 ? "1 vez" : r.salidas + " veces"} (menos de 5 segundos cada vez).` : ""].filter(Boolean).join(" ");
@@ -2099,8 +2099,8 @@ function showDone(r, repeated, auto){
     ? `Tu evaluación fue anulada por sospecha de uso de IA. Motivo: ${r.motivo || "se detectó una salida de la evaluación."} Si crees que fue un error, habla con tu docente: puede quitar la sospecha o habilitarte para rendirla de nuevo.`
     : (auto ? "El tiempo terminó y tu evaluación se entregó automáticamente. " : repeated ? "Ya habías entregado esta evaluación. " : "")
       + (r.entregaAuto ? "Tu evaluación se entregó automáticamente con lo último que alcanzaste a guardar, porque quedó abierta sin entregarse. " : "")
-      + (graded ? `Obtuviste ${fmt(r.puntaje)} de ${fmt(r.total)} puntos.` : `Tu docente aún no asigna el puntaje (entregada el ${fmtDate(r.fecha)}).`)
-      + (keepUntil(r) ? ` Descarga tu Word: estará disponible hasta el ${keepUntil(r)}.` : "");
+      + (graded ? `Obtuviste ${fmt(r.puntaje)} de ${fmt(r.total)} puntos.` : `Tu docente aún no asigna el puntaje (entregada a las ${fmtHour(r.fecha)}).`)
+      + " Descarga tu Word pronto.";
   $("docxMsg").textContent = annulled ? "" : downloads ? "" : "La descarga no está disponible en esta vista.";
   $("btnDocx").hidden = !downloads || annulled;
   $("doneList").innerHTML = (r.preguntas||[]).map((q,i) => {
