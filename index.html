@@ -672,7 +672,6 @@ const DocxBuilder = (() => {
       const com = String(comentarios?.[i] || "").trim();
       if (com) body.push(table([[cell(com.split(/\n+/).map((t, k) => para(k ? run(t, {sz:20}) : [run("Comentario del docente: ", {b:true, sz:20, color:"84100A"}), run(t, {sz:20})], {after:40})), W - 200, {shade:"F7EFEE", v:"top"})]], [W - 200], {noBorders:true}));
     });
-    body.push(para(run((puntos ? "Evaluación calificada por el docente." : "Evaluación entregada; el docente aún no asigna el puntaje.") + (entregado ? "   ·   Entregada: " + entregado : ""), {sz:16, color:"595959"}), {before:120}));
 
     return {media, xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1276" w:right="758" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`};
