@@ -218,7 +218,7 @@ input[readonly]:not(#inSalonA){background:var(--bg);color:var(--muted);cursor:de
 .note.ok{background:var(--ok-soft)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:60;max-width:calc(100% - 32px);background:var(--ok);color:#fff;font-weight:700;font-size:17px;padding:14px 22px;border-radius:12px;box-shadow:0 10px 30px -10px rgba(31,143,99,.6)}
 .sched{display:flex;flex-direction:column;gap:12px;flex-basis:100%;padding:16px;border-radius:12px;background:var(--bg)}
-input[type=datetime-local]{min-height:50px}
+input[type=time],input[type=datetime-local]{min-height:50px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -297,8 +297,8 @@ input[type=datetime-local]{min-height:50px}
         <div class="box">
           <h3>Duración: ¿cuándo la rinden?</h3>
           <div class="row">
-            <label>Empieza<input id="inInicio" type="datetime-local"></label>
-            <label>Termina<input id="inCierre" type="datetime-local"></label>
+            <label>Hora de inicio<input id="inInicio" type="time"></label>
+            <label>Hora de cierre<input id="inCierre" type="time"></label>
           </div>
           <p class="muted small-text" id="durText"></p>
           <div class="filters" id="durQuick" aria-label="Duración rápida">
@@ -729,6 +729,17 @@ async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncod
 const fmtDate = t => t ? new Date(t).toLocaleString("es-PE",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
 const fmtDay = t => new Date(t).toLocaleDateString("es-PE",{day:"2-digit",month:"2-digit",year:"2-digit"});
 const fmtHour = t => new Date(t).toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
+const toTimeInput = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+// Horas "HH:MM" → marcas de tiempo del día base; si el cierre es antes del inicio, termina al día siguiente.
+function timesToMs(ini, fin, base = Date.now()){
+  if (!/^\d{2}:\d{2}/.test(ini || "") || !/^\d{2}:\d{2}/.test(fin || "")) return [0, 0];
+  const [h1, m1] = ini.split(":").map(Number), [h2, m2] = fin.split(":").map(Number);
+  const a = new Date(base); a.setHours(h1, m1, 0, 0);
+  const b = new Date(base); b.setHours(h2, m2, 0, 0);
+  if (+b <= +a) b.setDate(b.getDate() + 1);
+  return [+a, +b];
+}
+const horasStep1 = () => timesToMs($("inInicio").value, $("inCierre").value);
 const toLocalInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset()*60000); return d.toISOString().slice(0,16); };
 const norm = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").trim().toLowerCase();
 const r2 = n => Math.round(n*100)/100;
@@ -985,12 +996,12 @@ document.querySelector(".tabs").addEventListener("click", e => { const b = e.tar
 /* Paso 1: datos */
 function defaultTimes(){
   const start = new Date(); start.setSeconds(0, 0);
-  $("inInicio").value = toLocalInput(+start);
-  $("inCierre").value = toLocalInput(+start + 15*60e3);
+  $("inInicio").value = toTimeInput(+start);
+  $("inCierre").value = toTimeInput(+start + 15*60e3);
   updateDur();
 }
 function updateDur(){
-  const a = new Date($("inInicio").value).getTime(), b = new Date($("inCierre").value).getTime();
+  const [a, b] = horasStep1();
   if (!a || !b) { $("durText").textContent = ""; return; }
   if (b <= a) { $("durText").textContent = "La hora de término debe ser posterior a la de inicio."; return; }
   const min = Math.round((b - a)/60000), h = Math.floor(min/60), mm = min % 60;
@@ -1000,28 +1011,28 @@ function updateDur(){
 }
 $("durQuick").addEventListener("click", e => {
   const b = e.target.closest("[data-min]"); if (!b) return;
-  const a = new Date($("inInicio").value).getTime(); if (!a) return;
-  $("inCierre").value = toLocalInput(a + (+b.dataset.min)*60e3); updateDur();
+  const [a] = horasStep1(); if (!a) return;
+  $("inCierre").value = toTimeInput(a + (+b.dataset.min)*60e3); updateDur();
 });
 $("inInicio").addEventListener("input", () => {
-  const a = new Date($("inInicio").value).getTime(), dur = +($("durQuick").querySelector('[aria-pressed="true"]')?.dataset.min || 15);
-  if (a) $("inCierre").value = toLocalInput(a + dur*60e3);
+  const [a] = horasStep1(), dur = +($("durQuick").querySelector('[aria-pressed="true"]')?.dataset.min || 15);
+  if (a) $("inCierre").value = toTimeInput(a + dur*60e3);
   updateDur();
 });
 $("inInicio").addEventListener("input", updateDur); $("inCierre").addEventListener("input", updateDur);
 function checkStep1(){
-  const inicio = new Date($("inInicio").value).getTime(), cierre = new Date($("inCierre").value).getTime();
+  const [inicio, cierre] = horasStep1();
   if (!$("inTitulo").value.trim()) return "Escribe el título de la evaluación.";
   if (!cleanSalon($("inSalon").value)) return "Escribe la sección a la que va dirigida: una letra, por ejemplo A.";
-  if (!inicio || !cierre) return "Indica cuándo empieza y cuándo termina.";
+  if (!inicio || !cierre) return "Indica la hora de inicio y la hora de cierre.";
   if (cierre <= inicio) return "La hora de término debe ser posterior a la de inicio.";
-  if (cierre <= Date.now()) return "La hora de término ya pasó. Elige una hora futura.";
+  if (cierre <= Date.now()) return "La hora de cierre ya pasó. Elige una hora futura.";
   return "";
 }
 function showStep1(open){
   $("step1").hidden = !open; $("step1Sum").hidden = open;
   if (!open) {
-    const inicio = new Date($("inInicio").value).getTime(), cierre = new Date($("inCierre").value).getTime();
+    const [inicio, cierre] = horasStep1();
     $("sumTitle").textContent = `${$("inTitulo").value.trim()} · ${salonName(cleanSalon($("inSalon").value))}`;
     $("sumText").textContent = [windowText({inicio, cierre}), $("inCurso").value.trim(), $("inCodigo").value.trim(), $("inDocente").value.trim(), $("inCiclo").value.trim() && "Ciclo " + $("inCiclo").value.trim()].filter(Boolean).join(" · ");
   }
@@ -1306,7 +1317,7 @@ $("btnPub").onclick = async () => {
   if (!qs.length) return fail("La evaluación necesita al menos una pregunta.");
   const e1 = checkStep1();
   if (e1) { showStep1(true); $("step1Err").textContent = e1; $("step1Err").hidden = false; $("step1").scrollIntoView({behavior:"smooth", block:"start"}); return fail("Revisa los datos del paso 1: " + e1); }
-  const inicio = new Date($("inInicio").value).getTime(), cierre = new Date($("inCierre").value).getTime();
+  const [inicio, cierre] = horasStep1();
   const salon = cleanSalon($("inSalon").value);
   const doc = {curso:$("inCurso").value.trim(), codigo:$("inCodigo").value.trim(), docente:DOCENTE, ciclo:$("inCiclo").value.trim()};
   $("btnPub").disabled = true;
@@ -1345,8 +1356,8 @@ function testCard(t){ const st = statusOf(t), k = stats(new Set([t.id])); return
         </div>
         <div class="sched" data-sched hidden>
           <div class="row">
-            <label>Empieza<input type="datetime-local" data-ini value="${toLocalInput(t.inicio)}"></label>
-            <label>Termina<input type="datetime-local" data-fin value="${toLocalInput(t.cierre)}"></label>
+            <label>Hora de inicio<input type="time" data-ini value="${toTimeInput(t.inicio)}"></label>
+            <label>Hora de cierre<input type="time" data-fin value="${toTimeInput(t.cierre)}"></label>
             <label style="flex:0 1 150px">Sección<input type="text" data-sal list="salonList" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(salonOf(t) === "Sin sección" ? "" : salonOf(t))}"></label>
             <button class="small" data-act="schedsave" type="button">Guardar</button>
           </div>
@@ -1421,7 +1432,7 @@ $("tList").addEventListener("click", async e => {
   if (act === "sched") { const s = box.querySelector("[data-sched]"); s.hidden = !s.hidden; }
   if (act === "closenow") await db.doc("tests/"+id).update({cierre: Date.now()}).catch(()=>{});
   if (act === "schedsave") {
-    const ini = new Date(box.querySelector("[data-ini]").value).getTime(), fin = new Date(box.querySelector("[data-fin]").value).getTime();
+    const [ini, fin] = timesToMs(box.querySelector("[data-ini]").value, box.querySelector("[data-fin]").value, t.inicio);
     const er = box.querySelector("[data-schederr]");
     const sal = cleanSalon(box.querySelector("[data-sal]").value);
     if (!ini || !fin || fin <= ini) { er.textContent = "La hora de término debe ser posterior a la de inicio."; er.hidden = false; return; }
