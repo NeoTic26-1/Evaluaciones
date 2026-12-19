@@ -11,7 +11,7 @@ Página para que el docente cree evaluaciones por sección y las califique, y pa
 1. En Firebase (https://console.firebase.google.com) crea un proyecto y, dentro, una base de datos **Firestore**.
 2. En **Firestore → Reglas**, reemplaza el contenido por el de `firestore.rules` y toca **Publicar**.
 3. En **Configuración del proyecto → Tus apps**, agrega una **app web** y copia sus datos en `firebase-config.js`.
-4. En GitHub, **Settings → Pages**: elige la rama `main` y la carpeta `/ (root)`.
+4. En GitHub, **Settings → Pages → Source: GitHub Actions**. La página se publica sola en cada cambio con `.github/workflows/pages.yml`.
 
 La clave inicial del docente es `12345`. Cámbiala en la pestaña **Clave** la primera vez que entres.
 
